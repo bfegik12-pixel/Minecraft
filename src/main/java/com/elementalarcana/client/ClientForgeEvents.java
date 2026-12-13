@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -25,6 +27,7 @@ import java.util.Random;
 @Mod.EventBusSubscriber(modid = ElementalArcana.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ClientForgeEvents {
     private static boolean rebound = false;
+    private static final boolean[] WAS_COOLING = new boolean[Skills.COUNT];
     private static final Random RNG = new Random();
 
     private ClientForgeEvents() {}
@@ -50,6 +53,14 @@ public final class ClientForgeEvents {
             }
         }
 
+        for (int i = 0; i < Skills.COUNT; i++) {
+            boolean cooling = ClientData.cdEnd[i] - ClientData.tick > 0;
+            if (WAS_COOLING[i] && !cooling && i < ClientData.unlocked) {
+                boolean ult = i == Skills.COUNT - 1;
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, ult ? 0.8f : 1.8f, ult ? 1.0f : 0.35f));
+            }
+            WAS_COOLING[i] = cooling;
+        }
         for (int i = 0; i < Skills.COUNT; i++) {
             while (ClientModEvents.SKILL[i].consumeClick()) {
                 if (mc.screen == null) Net.toServer(new CastPacket(i));

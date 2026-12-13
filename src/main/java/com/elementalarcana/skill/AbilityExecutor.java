@@ -2,9 +2,13 @@ package com.elementalarcana.skill;
 
 import com.elementalarcana.data.MagicData;
 import com.elementalarcana.effect.FireAbilities;
+import com.elementalarcana.effect.Fx;
 import com.elementalarcana.effect.IceAbilities;
 import com.elementalarcana.effect.StormAbilities;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class AbilityExecutor {
@@ -30,6 +34,13 @@ public final class AbilityExecutor {
         }
         cd[slot] = now + Skills.COOLDOWN[slot];
         p.displayClientMessage(Component.literal((el == 1 ? "§6" : el == 2 ? "§b" : "§e") + "✦ " + Skills.name(el, slot)), true);
+        Fx.castBurst(p, el);
+        if (slot == Skills.COUNT - 1) {
+            p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 35, 15));
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("§7" + Skills.elementName(el))));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(
+                    (el == 1 ? "§6" : el == 2 ? "§b" : "§e") + "§l" + Skills.name(el, slot).toUpperCase())));
+        }
         if (el == 1) FireAbilities.cast(p, slot);
         else if (el == 2) IceAbilities.cast(p, slot);
         else StormAbilities.cast(p, slot);

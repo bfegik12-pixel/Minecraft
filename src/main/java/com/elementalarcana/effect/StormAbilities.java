@@ -28,7 +28,7 @@ public final class StormAbilities {
     public static void cast(ServerPlayer p, int slot) {
         switch (slot) {
             case 0 -> chain(p);
-            case 1 -> discharge(p);
+            case 1 -> orbs(p);
             case 2 -> skyWrath(p);
             case 3 -> stormCloud(p);
             case 4 -> blink(p);
@@ -121,6 +121,72 @@ public final class StormAbilities {
                 Fx.stream(l, ParticleTypes.ELECTRIC_SPARK, c.add(Math.cos(a) * r, 0, Math.sin(a) * r), new Vec3(0, 1, 0), 0.35);
             }
             return ++t[0] >= 9;
+        });
+    }
+
+    // ======================= X: Грозовые сферы =======================
+    private static void orbs(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        final int dur = 140;
+        Fx.sound(l, p.position(), SoundEvents.BEACON_ACTIVATE, 1.5f, 1.9f);
+        Fx.sound(l, p.position(), SoundEvents.LIGHTNING_BOLT_IMPACT, 1.2f, 1.5f);
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, dur, 1, false, false, true));
+        int[] t = {0};
+        Tasks.add(() -> {
+            if (!p.isAlive() || p.isRemoved()) return true;
+            int a = t[0];
+            Vec3 c = p.position().add(0, 1.1, 0);
+            double rad = 2.4 + Math.sin(a * 0.1) * 0.3;
+            Vec3[] orb = new Vec3[3];
+            for (int i = 0; i < 3; i++) {
+                double ang = a * 0.22 + i * 2.094;
+                double y = Math.sin(a * 0.13 + i * 2) * 0.6;
+                orb[i] = c.add(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+                Fx.sphere(l, VOLT, orb[i], 0.45, 10, a * 0.4);
+                Fx.part(l, ParticleTypes.ELECTRIC_SPARK, orb[i], 3, 0.25, 0.25, 0.25, 0.1);
+                Fx.dot(l, ParticleTypes.END_ROD, orb[i]);
+                for (int k = 1; k <= 4; k++) {
+                    Vec3 tp = c.add(Math.cos(ang - k * 0.18) * rad, Math.sin(a * 0.13 - k * 0.04 + i * 2) * 0.6, Math.sin(ang - k * 0.18) * rad);
+                    Fx.dot(l, YEL, tp);
+                }
+            }
+            if (a % 4 == 0) {
+                Fx.bolt(l, orb[0], orb[1], 0.25, 3);
+                Fx.bolt(l, orb[1], orb[2], 0.25, 3);
+                Fx.bolt(l, orb[2], orb[0], 0.25, 3);
+            }
+            for (int i = 0; i < 3; i++) {
+                if ((a + i * 3) % 8 != 0) continue;
+                LivingEntity near = null;
+                double bd = 81;
+                for (LivingEntity e : Fx.targets(l, p, new AABB(orb[i], orb[i]).inflate(9))) {
+                    double d = e.distanceToSqr(orb[i]);
+                    if (d < bd) { bd = d; near = e; }
+                }
+                if (near != null) {
+                    Fx.bolt(l, orb[i], near.getBoundingBox().getCenter(), 0.4, 6);
+                    zap(l, p, near, 5f);
+                }
+            }
+            if (a % 20 == 0) Fx.sound(l, c, SoundEvents.BEACON_AMBIENT, 0.6f, 2.0f);
+            if (a == dur - 1) {
+                Fx.sound(l, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 2f, 1.2f);
+                Fx.screen(l, c, 30, 0.5f, 8, 0xFFF08A, 4);
+                for (int i = 0; i < 3; i++) {
+                    for (int k = 0; k < 6; k++) {
+                        double ang = k * Math.PI / 3 + i * 0.3;
+                        Fx.bolt(l, orb[i], orb[i].add(Math.cos(ang) * 8, (Fx.R.nextDouble() - 0.5) * 3, Math.sin(ang) * 8), 0.8, 8);
+                    }
+                }
+                Fx.part(l, ParticleTypes.ELECTRIC_SPARK, c, 150, 0.5, 0.5, 0.5, 0.9);
+                for (LivingEntity e : Fx.targets(l, p, new AABB(c, c).inflate(8))) {
+                    if (e.position().distanceTo(c) > 8) continue;
+                    Fx.hurt(l, p, e, 8f);
+                    Fx.stun(e, 40);
+                    Fx.knock(e, c, 0.7, 0.3);
+                }
+            }
+            return ++t[0] >= dur;
         });
     }
 

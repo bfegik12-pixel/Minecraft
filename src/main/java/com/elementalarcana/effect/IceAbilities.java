@@ -34,7 +34,7 @@ public final class IceAbilities {
     public static void cast(ServerPlayer p, int slot) {
         switch (slot) {
             case 0 -> lance(p);
-            case 1 -> frostNova(p);
+            case 1 -> prison(p);
             case 2 -> spikes(p);
             case 3 -> blizzard(p);
             case 4 -> glide(p);
@@ -150,6 +150,85 @@ public final class IceAbilities {
         Tasks.add(() -> {
             snowflakeGlyph(l, c.add(0, 0.1, 0), 7, g[0] * 0.04);
             return ++g[0] >= 26;
+        });
+    }
+
+    // ======================= X: Ледяная темница =======================
+    private static void prison(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity tgt = null;
+        double best = 1e9;
+        for (LivingEntity e : Fx.targets(l, p, p.getBoundingBox().expandTowards(look.scale(24)).inflate(2))) {
+            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+            double d = to.length();
+            if (d > 24 || d < 0.5 || to.normalize().dot(look) < 0.94) continue;
+            if (d < best) { best = d; tgt = e; }
+        }
+        Vec3 base = tgt != null ? tgt.position() : Fx.ground(l, Fx.aim(p, 18));
+        final double R = 2.8, H = 4.6;
+        final int dur = 80;
+        Fx.sound(l, base, SoundEvents.PLAYER_HURT_FREEZE, 1.6f, 0.7f);
+        Fx.sound(l, base, SoundEvents.GLASS_PLACE, 1.6f, 0.6f);
+        Fx.sound(l, base, SoundEvents.AMETHYST_BLOCK_CHIME, 1.6f, 1.0f);
+        Fx.screen(l, base, 24, 0.3f, 8, 0, 0);
+        int[] t = {0};
+        Tasks.add(() -> {
+            int a = t[0];
+            double grow = Math.min(1.0, (a + 1) / 8.0);
+            if (a % 2 == 0) {
+                double top = H * grow;
+                for (int i = 0; i < 10; i++) {
+                    double ang = i * Math.PI / 5 + a * 0.01;
+                    for (int k = 0; k <= 8; k++) {
+                        double h = top * k / 8.0;
+                        double rr = R * (1 - 0.35 * (h / H) * (h / H));
+                        Fx.dot(l, k % 2 == 0 ? ParticleTypes.END_ROD : ICE_D, base.add(Math.cos(ang) * rr, h, Math.sin(ang) * rr));
+                    }
+                    Fx.part(l, BLUE_ICE_BLOCK, base.x + Math.cos(ang) * R, base.y + top * 0.5, base.z + Math.sin(ang) * R, 2, 0.1, top * 0.3, 0.1, 0);
+                }
+                for (int ring = 0; ring < 3; ring++) {
+                    double h = top * (0.1 + 0.4 * ring);
+                    double rr = R * (1 - 0.35 * (h / H) * (h / H));
+                    Fx.ring(l, ICE_A, base.add(0, h, 0), rr, 28);
+                }
+                Fx.dot(l, ParticleTypes.END_ROD, base.add(0, top + 0.3, 0));
+            }
+            Fx.part(l, ParticleTypes.SNOWFLAKE, base.x, base.y + 2, base.z, 4, R * 0.6, 1.5, R * 0.6, 0.01);
+            if (a == 2 || a % 20 == 0) {
+                for (LivingEntity e : Fx.targets(l, p, new AABB(base.x - R - 1, base.y - 1, base.z - R - 1, base.x + R + 1, base.y + H, base.z + R + 1))) {
+                    double dx = e.getX() - base.x, dz = e.getZ() - base.z;
+                    if (dx * dx + dz * dz > (R + 0.4) * (R + 0.4)) continue;
+                    Fx.freeze(e, dur - a + 5, 6);
+                }
+            }
+            if (a % 20 == 10) {
+                for (LivingEntity e : Fx.targets(l, p, new AABB(base.x - R, base.y - 1, base.z - R, base.x + R, base.y + H, base.z + R))) {
+                    double dx = e.getX() - base.x, dz = e.getZ() - base.z;
+                    if (dx * dx + dz * dz <= R * R) Fx.hurt(l, p, e, 3f);
+                }
+                Fx.sound(l, base, SoundEvents.PLAYER_HURT_FREEZE, 1.0f, 0.8f);
+            }
+            if (a >= dur) {
+                Vec3 c = base.add(0, H / 2, 0);
+                Fx.sound(l, c, SoundEvents.GLASS_BREAK, 2.5f, 0.6f);
+                Fx.sound(l, c, SoundEvents.GLASS_BREAK, 2.5f, 1.0f);
+                Fx.sound(l, c, SoundEvents.AMETHYST_CLUSTER_BREAK, 2.5f, 0.7f);
+                Fx.part(l, ICE_BLOCK, c, 150, 1.5, 1.5, 1.5, 0.4);
+                Fx.part(l, ParticleTypes.SNOWFLAKE, c, 150, 1.5, 1.5, 1.5, 0.5);
+                Fx.part(l, ParticleTypes.END_ROD, c, 80, 1.5, 1.5, 1.5, 0.5);
+                Fx.part(l, ParticleTypes.FLASH, c, 1, 0, 0, 0, 0);
+                for (int i = 0; i < 30; i++) Fx.stream(l, ParticleTypes.END_ROD, c, Fx.randDir(), 0.7);
+                for (LivingEntity e : Fx.targets(l, p, new AABB(c, c).inflate(R + 1.5, H, R + 1.5))) {
+                    Fx.hurt(l, p, e, 12f);
+                    Fx.freeze(e, 40, 2);
+                    Fx.knock(e, c, 0.8, 0.4);
+                }
+                Fx.screen(l, c, 30, 0.6f, 10, 0xCCF5FF, 4);
+                return true;
+            }
+            t[0]++;
+            return false;
         });
     }
 

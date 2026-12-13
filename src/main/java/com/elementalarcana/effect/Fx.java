@@ -331,6 +331,15 @@ public final class Fx {
 
     private static int flashRgb(int el) { return el == 1 ? 0xFF8A2A : el == 2 ? 0x8FE3FF : 0xFFF08A; }
 
+    /** Вспышка в руке при каждом касте. */
+    public static void castBurst(ServerPlayer p, int el) {
+        ServerLevel l = p.serverLevel();
+        Vec3 h = p.getEyePosition().add(p.getLookAngle().scale(0.9)).add(0, -0.3, 0);
+        part(l, mainP(el), h, 14, 0.15, 0.15, 0.15, 0.12);
+        part(l, accP(el), h, 6, 0.1, 0.1, 0.1, 0.18);
+        ring(l, mainP(el), h, 0.5, 12);
+    }
+
     /** Пробуждение стихии при чтении фолианта. */
     public static void awaken(ServerPlayer p, int el) {
         ServerLevel l = p.serverLevel();

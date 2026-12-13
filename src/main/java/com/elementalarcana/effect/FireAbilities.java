@@ -27,7 +27,7 @@ public final class FireAbilities {
     public static void cast(ServerPlayer p, int slot) {
         switch (slot) {
             case 0 -> orb(p);
-            case 1 -> phoenixRing(p);
+            case 1 -> firenado(p);
             case 2 -> pillars(p);
             case 3 -> meteors(p);
             case 4 -> dash(p);
@@ -270,6 +270,71 @@ public final class FireAbilities {
             Fx.part(l, ParticleTypes.FLAME, c, 90, 0.3, 0.3, 0.3, 0.4);
             Fx.ring(l, SUN, c, 2.5, 40);
             Fx.sound(l, c, SoundEvents.FIRECHARGE_USE, 1.2f, 0.8f);
+        });
+    }
+
+    // ======================= X: Огненный вихрь (торнадо) =======================
+    private static void firenado(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        Vec3 look = p.getLookAngle();
+        Vec3 dir = new Vec3(look.x, 0, look.z);
+        dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 fd = dir;
+        Vec3[] pos = {Fx.ground(l, p.position().add(fd.scale(3)))};
+        Fx.sound(l, pos[0], SoundEvents.BLAZE_SHOOT, 1.5f, 0.5f);
+        Fx.sound(l, pos[0], SoundEvents.LAVA_AMBIENT, 1.5f, 0.6f);
+        Fx.screen(l, pos[0], 24, 0.3f, 8, 0, 0);
+        final int dur = 70;
+        int[] t = {0};
+        Tasks.add(() -> {
+            int a = t[0];
+            pos[0] = Fx.ground(l, pos[0].add(fd.scale(0.4)));
+            Vec3 c = pos[0];
+            double grow = Math.min(1.0, a / 10.0);
+            for (int arm = 0; arm < 4; arm++) {
+                for (int k = 0; k < 12; k++) {
+                    double h = k * 0.8 * grow;
+                    double rr = 0.7 + h * 0.4;
+                    double ang = a * 0.45 + h * 0.7 + arm * Math.PI / 2;
+                    Vec3 v = c.add(Math.cos(ang) * rr, h, Math.sin(ang) * rr);
+                    Fx.dot(l, k % 3 == 0 ? SUN : k % 3 == 1 ? ParticleTypes.FLAME : EMBER, v);
+                }
+            }
+            Fx.part(l, ParticleTypes.FLAME, c.x, c.y + 4, c.z, 12, 0.5, 4, 0.5, 0.02);
+            if (a % 3 == 0) Fx.part(l, ParticleTypes.LAVA, c.x, c.y + 3, c.z, 2, 1.0, 3, 1.0, 0);
+            Fx.part(l, ParticleTypes.LARGE_SMOKE, c.x, c.y + 9.5, c.z, 4, 1.5, 0.4, 1.5, 0.02);
+            for (int i = 0; i < 4; i++) {
+                double ang = Fx.R.nextDouble() * Math.PI * 2;
+                Vec3 v = c.add(Math.cos(ang) * 4, 0.2, Math.sin(ang) * 4);
+                Fx.stream(l, ParticleTypes.FLAME, v, new Vec3(-Math.sin(ang), 0.2, Math.cos(ang)), 0.5);
+            }
+            for (LivingEntity e : Fx.targets(l, p, new AABB(c, c).inflate(4.5, 9, 4.5))) {
+                double dx = c.x - e.getX(), dz = c.z - e.getZ();
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > 4.5) continue;
+                Vec3 pull = dist > 0.1 ? new Vec3(dx / dist, 0, dz / dist).scale(0.1) : Vec3.ZERO;
+                Vec3 tan = dist > 0.1 ? new Vec3(-dz / dist, 0, dx / dist).scale(0.16) : Vec3.ZERO;
+                double up = e.getY() < c.y + 7 ? 0.1 : -0.03;
+                e.setDeltaMovement(e.getDeltaMovement().scale(0.85).add(pull).add(tan).add(0, up, 0));
+                e.hurtMarked = true;
+                e.fallDistance = 0;
+                if (a % 8 == 0) {
+                    Fx.hurt(l, p, e, 4f);
+                    e.setSecondsOnFire(4);
+                }
+            }
+            if (a % 10 == 0) Fx.sound(l, c, SoundEvents.FIRECHARGE_USE, 1.0f, 0.5f);
+            if (a == dur - 1) {
+                Fx.sound(l, c, SoundEvents.GENERIC_EXPLODE, 1.5f, 0.8f);
+                Fx.part(l, ParticleTypes.FLAME, c.add(0, 3, 0), 160, 0.5, 2.5, 0.5, 0.5);
+                Fx.ring(l, SUN, c.add(0, 0.3, 0), 4.5, 50);
+                for (LivingEntity e : Fx.targets(l, p, new AABB(c, c).inflate(5, 6, 5))) {
+                    Fx.hurt(l, p, e, 8f);
+                    e.setSecondsOnFire(6);
+                    Fx.knock(e, c, 1.0, 0.5);
+                }
+            }
+            return ++t[0] >= dur;
         });
     }
 
