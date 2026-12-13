@@ -103,6 +103,8 @@ public final class CommonEvents {
             sp.clearFire();
         } else if (el == 2 && e.getSource().is(DamageTypes.FREEZE)) {
             e.setCanceled(true);
+        } else if (el == 3 && e.getSource().is(DamageTypes.LIGHTNING_BOLT)) {
+            e.setCanceled(true);
         }
     }
 
@@ -121,10 +123,10 @@ public final class CommonEvents {
             double ang = gt * 0.12 + k * 2.094;
             double y = 0.2 + (Math.sin(gt * 0.1 + k * 2.0) * 0.5 + 0.5) * 1.5;
             Vec3 v = pos.add(Math.cos(ang) * 0.85, y, Math.sin(ang) * 0.85);
-            Fx.dot(l, el == 1 ? ParticleTypes.FLAME : ParticleTypes.SNOWFLAKE, v);
+            Fx.dot(l, el == 1 ? ParticleTypes.FLAME : el == 2 ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK, v);
         }
         if (gt % 12 == 0) {
-            Fx.part(l, el == 1 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.END_ROD, pos.add(0, 0.1, 0), 2, 0.4, 0.05, 0.4, 0.01);
+            Fx.part(l, el == 1 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.END_ROD, pos.add(0, el == 3 ? 1.0 : 0.1, 0), 2, 0.4, 0.05, 0.4, 0.01);
         }
     }
 }

@@ -18,6 +18,8 @@ public final class ModItems {
     public static final RegistryObject<Item> FIRE_TOME = ITEMS.register("fire_tome", () -> new TomeItem(1));
     public static final RegistryObject<Item> ICE_TOME = ITEMS.register("ice_tome", () -> new TomeItem(2));
 
+    public static final RegistryObject<Item> STORM_TOME = ITEMS.register("storm_tome", () -> new TomeItem(3));
+
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () ->
             CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.elementalarcana"))
@@ -25,6 +27,7 @@ public final class ModItems {
                     .displayItems((params, out) -> {
                         out.accept(FIRE_TOME.get());
                         out.accept(ICE_TOME.get());
+                        out.accept(STORM_TOME.get());
                     })
                     .build());
 

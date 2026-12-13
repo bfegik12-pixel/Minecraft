@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/** Фолиант стихии. ПКМ — овладеть стихией (1 = Огонь, 2 = Лёд). */
+/** Фолиант стихии. ПКМ — овладеть стихией (1 = Огонь, 2 = Лёд, 3 = Молния). */
 public class TomeItem extends Item {
     private final int element;
 
@@ -27,6 +27,9 @@ public class TomeItem extends Item {
         super(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant());
         this.element = element;
     }
+
+    private String color() { return element == 1 ? "§6" : element == 2 ? "§b" : "§e"; }
+    private String title() { return element == 1 ? "Огня" : element == 2 ? "Льда" : "Молнии"; }
 
     @Override
     public boolean isFoil(ItemStack stack) { return true; }
@@ -45,13 +48,11 @@ public class TomeItem extends Item {
         MagicData.clearCooldowns(sp);
         stack.shrink(1);
 
-        boolean fire = element == 1;
         sp.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 25));
         sp.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(
-                fire ? "§7Нажми §eN§7, чтобы открыть древо способностей"
-                     : "§7Нажми §bN§7, чтобы открыть древо способностей")));
+                "§7Нажми " + color() + "N§7, чтобы открыть древо способностей")));
         sp.connection.send(new ClientboundSetTitleTextPacket(Component.literal(
-                fire ? "§6§l✦ Ты овладел стихией Огня" : "§b§l✦ Ты овладел стихией Льда")));
+                color() + "§l✦ Ты овладел стихией " + title())));
         Fx.awaken(sp, element);
         MagicData.sync(sp, 0);
         return InteractionResultHolder.sidedSuccess(stack, false);
@@ -59,9 +60,9 @@ public class TomeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal(element == 1
-                ? "§6Древний фолиант, дышащий жаром."
-                : "§bДревний фолиант, покрытый инеем."));
+        tooltip.add(Component.literal(element == 1 ? "§6Древний фолиант, дышащий жаром."
+                : element == 2 ? "§bДревний фолиант, покрытый инеем."
+                : "§eДревний фолиант, искрящийся электричеством."));
         tooltip.add(Component.literal("§7ПКМ — овладеть стихией (один раз и навсегда)."));
     }
 }

@@ -230,24 +230,118 @@ public final class Fx {
         });
     }
 
+    // ---------- новые общие эффекты ----------
+    /** Ветвистая молния между двумя точками. */
+    public static void bolt(ServerLevel l, Vec3 a, Vec3 b, double jitter, int segs) {
+        Vec3 prev = a;
+        for (int i = 1; i <= segs; i++) {
+            Vec3 pt = a.lerp(b, i / (double) segs);
+            if (i < segs) pt = pt.add((R.nextDouble() - 0.5) * 2 * jitter, (R.nextDouble() - 0.5) * 2 * jitter, (R.nextDouble() - 0.5) * 2 * jitter);
+            int n = (int) Math.max(1, prev.distanceTo(pt) / 0.45);
+            for (int k = 0; k < n; k++) dot(l, ParticleTypes.END_ROD, prev.lerp(pt, k / (double) n));
+            part(l, ParticleTypes.ELECTRIC_SPARK, pt, 2, 0.15, 0.15, 0.15, 0.2);
+            if (i < segs && R.nextInt(5) == 0) {
+                Vec3 e = pt.add(randDir().scale(jitter * 2.5));
+                for (int k = 1; k <= 3; k++) dot(l, ParticleTypes.ELECTRIC_SPARK, pt.lerp(e, k / 3.0));
+            }
+            prev = pt;
+        }
+    }
+
+    /** Настоящая молния без урона и поджога (урон наносим сами). */
+    public static void realBolt(ServerLevel l, Vec3 pos) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(l);
+        if (bolt != null) {
+            bolt.moveTo(pos.x, pos.y, pos.z);
+            bolt.setVisualOnly(true);
+            l.addFreshEntity(bolt);
+        }
+    }
+
+    /** Оглушение током. */
+    public static void stun(LivingEntity e, int ticks) {
+        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 5, false, true, true));
+        e.addEffect(new MobEffectInstance(MobEffects.GLOWING, ticks, 0, false, false, false));
+    }
+
+    public static double segDist(Vec3 p, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double len = ab.lengthSqr();
+        if (len < 1.0E-4) return p.distanceTo(a);
+        double t = Mth.clamp(p.subtract(a).dot(ab) / len, 0.0, 1.0);
+        return p.distanceTo(a.add(ab.scale(t)));
+    }
+
+    /** Зона на земле, наносящая урон со временем: kind 1 — огонь, 2 — лёд. */
+    public static void patch(ServerLevel l, ServerPlayer o, Vec3 c, double r, int dur, float dmg, int kind) {
+        int[] t = {0};
+        Tasks.add(() -> {
+            int a = t[0];
+            if (kind == 1) {
+                part(l, ParticleTypes.FLAME, c.x, c.y + 0.15, c.z, 5, r * 0.45, 0.05, r * 0.45, 0.01);
+                if (a % 6 == 0) part(l, ParticleTypes.SMOKE, c.x, c.y + 0.3, c.z, 2, r * 0.4, 0.1, r * 0.4, 0.02);
+                if (a % 12 == 0) ring(l, ParticleTypes.FLAME, c.add(0, 0.1, 0), r, 20);
+            } else {
+                part(l, ParticleTypes.SNOWFLAKE, c.x, c.y + 0.3, c.z, 4, r * 0.45, 0.2, r * 0.45, 0.01);
+                if (a % 4 == 0) part(l, ParticleTypes.CLOUD, c.x, c.y + 0.1, c.z, 1, r * 0.4, 0.05, r * 0.4, 0.005);
+                if (a % 12 == 0) ring(l, ParticleTypes.END_ROD, c.add(0, 0.1, 0), r, 20);
+            }
+            if (a % 10 == 5) {
+                for (LivingEntity e : targets(l, o, new AABB(c, c).inflate(r, 1.5, r))) {
+                    double dx = e.getX() - c.x, dz = e.getZ() - c.z;
+                    if (dx * dx + dz * dz > r * r) continue;
+                    hurt(l, o, e, dmg);
+                    if (kind == 1) e.setSecondsOnFire(3); else freeze(e, 40, 1);
+                }
+            }
+            return ++t[0] >= dur;
+        });
+    }
+
+    /** Расходящиеся по земле трещины: kind 1 — лава, 2 — мороз. */
+    public static void cracks(ServerLevel l, Vec3 c, double r, int dur, int kind) {
+        int[] t = {0};
+        double rot = R.nextDouble() * Math.PI * 2;
+        Tasks.add(() -> {
+            int a = t[0];
+            if (a % 2 == 0) {
+                double reach = r * Math.min(1.0, (a + 2) / 8.0);
+                for (int k = 0; k < 8; k++) {
+                    double ang = rot + k * Math.PI / 4 + Math.sin(k * 3.1) * 0.2;
+                    for (int d = 1; d <= (int) reach; d++) {
+                        double side = Math.sin(d * 1.7 + k) * 0.35;
+                        Vec3 v = ground(l, c.add(Math.cos(ang) * d - Math.sin(ang) * side, 0, Math.sin(ang) * d + Math.cos(ang) * side));
+                        dot(l, kind == 1 ? ParticleTypes.FLAME : ParticleTypes.SNOWFLAKE, v.add(0, 0.1, 0));
+                        if (d % 3 == 0) dot(l, kind == 1 ? ParticleTypes.LAVA : ParticleTypes.END_ROD, v.add(0, 0.2, 0));
+                    }
+                }
+            }
+            return ++t[0] >= dur;
+        });
+    }
+
     // ---------- события ----------
+    private static ParticleOptions mainP(int el) {
+        return el == 1 ? ParticleTypes.FLAME : el == 2 ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK;
+    }
+
+    private static ParticleOptions accP(int el) {
+        return el == 1 ? ParticleTypes.SOUL_FIRE_FLAME : el == 2 ? ParticleTypes.END_ROD : ParticleTypes.END_ROD;
+    }
+
+    private static int flashRgb(int el) { return el == 1 ? 0xFF8A2A : el == 2 ? 0x8FE3FF : 0xFFF08A; }
+
     /** Пробуждение стихии при чтении фолианта. */
     public static void awaken(ServerPlayer p, int el) {
         ServerLevel l = p.serverLevel();
         Vec3 c0 = p.position();
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(l);
-        if (bolt != null) {
-            bolt.moveTo(c0.x, c0.y, c0.z);
-            bolt.setVisualOnly(true);
-            l.addFreshEntity(bolt);
-        }
-        boolean fire = el == 1;
-        sound(l, c0, SoundEvents.BEACON_ACTIVATE, 1.4f, fire ? 0.7f : 1.3f);
+        realBolt(l, c0);
+        sound(l, c0, SoundEvents.BEACON_ACTIVATE, 1.4f, el == 1 ? 0.7f : 1.3f);
         sound(l, c0, SoundEvents.ENCHANTMENT_TABLE_USE, 1.5f, 0.8f);
-        sound(l, c0, fire ? SoundEvents.BLAZE_SHOOT : SoundEvents.PLAYER_HURT_FREEZE, 1.5f, 0.6f);
-        screen(l, c0, 40, 0.9f, 30, fire ? 0xFF8A2A : 0x8FE3FF, 16);
-        ParticleOptions main = fire ? ParticleTypes.FLAME : ParticleTypes.SNOWFLAKE;
-        ParticleOptions acc = fire ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.END_ROD;
+        sound(l, c0, el == 1 ? SoundEvents.BLAZE_SHOOT : el == 2 ? SoundEvents.PLAYER_HURT_FREEZE : SoundEvents.TRIDENT_THUNDER, 1.5f, 0.6f);
+        screen(l, c0, 40, 0.9f, 30, flashRgb(el), 16);
+        ParticleOptions main = mainP(el);
+        ParticleOptions acc = accP(el);
         int[] t = {0};
         Tasks.add(() -> {
             int a = t[0];
@@ -258,6 +352,7 @@ public final class Fx {
                 dot(l, k % 2 == 0 ? main : acc, c.add(Math.cos(ang) * rr, a * 0.09, Math.sin(ang) * rr));
             }
             if (a % 5 == 0) ring(l, main, c.add(0, 0.1, 0), 1.2 + a * 0.12, 36);
+            if (el == 3 && a % 8 == 0) bolt(l, c.add(0, 5, 0), c.add(0, 0.2, 0), 0.6, 8);
             if (a == 39) {
                 part(l, main, c.add(0, 1, 0), 200, 0.2, 0.2, 0.2, 0.5);
                 part(l, acc, c.add(0, 1, 0), 80, 0.2, 0.2, 0.2, 0.6);
@@ -272,14 +367,14 @@ public final class Fx {
     public static void unlockFx(ServerPlayer p, int el, boolean ultimate) {
         ServerLevel l = p.serverLevel();
         Vec3 c = p.position();
-        boolean fire = el == 1;
-        ParticleOptions main = fire ? ParticleTypes.FLAME : ParticleTypes.SNOWFLAKE;
-        ParticleOptions acc = fire ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.END_ROD;
+        ParticleOptions main = mainP(el);
+        ParticleOptions acc = accP(el);
         sound(l, c, SoundEvents.PLAYER_LEVELUP, 1.2f, ultimate ? 0.6f : 1.1f);
         sound(l, c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 1.4f);
         if (ultimate) {
             sound(l, c, SoundEvents.ENDER_DRAGON_GROWL, 0.8f, 1.2f);
-            screen(l, c, 30, 0.6f, 20, fire ? 0xFFAA33 : 0xBFEFFF, 8);
+            screen(l, c, 30, 0.6f, 20, flashRgb(el), 8);
+            if (el == 3) realBolt(l, c);
         }
         for (int i = 0; i < 24; i++) {
             double a = i * Math.PI * 2 / 24;

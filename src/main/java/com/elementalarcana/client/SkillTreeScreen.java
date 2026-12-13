@@ -54,8 +54,8 @@ public class SkillTreeScreen extends Screen {
         int el = ClientData.element;
         int main = Skills.primary(el), sec = Skills.secondary(el), dark = Skills.dark(el);
 
-        int top = el == 1 ? 0xF0140603 : el == 2 ? 0xF0030A18 : 0xF0080812;
-        int bot = el == 1 ? 0xF0381006 : el == 2 ? 0xF00A2140 : 0xF0121224;
+        int top = el == 1 ? 0xF0140603 : el == 2 ? 0xF0030A18 : el == 3 ? 0xF0100622 : 0xF0080812;
+        int bot = el == 1 ? 0xF0381006 : el == 2 ? 0xF00A2140 : el == 3 ? 0xF02A1260 : 0xF0121224;
         g.fillGradient(0, 0, width, height, top, bot);
 
         // парящие искры / снежинки
@@ -77,7 +77,7 @@ public class SkillTreeScreen extends Screen {
         }
 
         // заголовок
-        String title = el == 1 ? "ДРЕВО ОГНЯ" : "ДРЕВО ЛЬДА";
+        String title = el == 1 ? "ДРЕВО ОГНЯ" : el == 2 ? "ДРЕВО ЛЬДА" : "ДРЕВО МОЛНИИ";
         g.pose().pushPose();
         g.pose().scale(2f, 2f, 1f);
         g.drawCenteredString(font, title, width / 4, 12, Gfx.lerp(main, sec, 0.5f + 0.5f * Mth.sin(time * 2f)));

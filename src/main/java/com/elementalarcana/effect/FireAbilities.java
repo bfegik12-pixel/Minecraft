@@ -51,7 +51,7 @@ public final class FireAbilities {
                 BlockHitResult br = l.clip(new ClipContext(pos[0], next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
                 boolean hitEntity = !Fx.targets(l, p, new AABB(pos[0], next).inflate(0.9)).isEmpty();
                 if (br.getType() != HitResult.Type.MISS || hitEntity) {
-                    impact(l, p, br.getType() != HitResult.Type.MISS ? br.getLocation() : next, 4.5, 11f, 1.6f);
+                    orbBoom(l, p, br.getType() != HitResult.Type.MISS ? br.getLocation() : next);
                     return true;
                 }
                 pos[0] = next;
@@ -68,11 +68,16 @@ public final class FireAbilities {
                 Fx.part(l, ParticleTypes.LARGE_SMOKE, c.subtract(dir.scale(0.6)), 1, 0.1, 0.1, 0.1, 0.01);
             }
             if (++age[0] > 22) {
-                impact(l, p, pos[0], 4.5, 11f, 1.6f);
+                orbBoom(l, p, pos[0]);
                 return true;
             }
             return false;
         });
+    }
+
+    private static void orbBoom(ServerLevel l, ServerPlayer p, Vec3 c) {
+        impact(l, p, c, 4.5, 11f, 1.6f);
+        Fx.patch(l, p, Fx.ground(l, c), 3.5, 80, 2f, 1);
     }
 
     /** Огненный взрыв (используется сферой, метеоритами и лучами ультимейта). */
@@ -112,6 +117,7 @@ public final class FireAbilities {
             Fx.stream(l, i % 3 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, c, new Vec3(Math.cos(a), 0.3, Math.sin(a)), 0.9);
         }
         Fx.part(l, ParticleTypes.FLAME, c.add(0, 0.5, 0), 60, 0.3, 0.2, 0.3, 0.4);
+        phoenixBird(l, p, c, p.getLookAngle());
         Tasks.add(Fx.shock(l, p, c, 10, 12, 10f, 1.1, 0.5, e -> e.setSecondsOnFire(6)));
         int[] t = {0};
         Tasks.add(() -> {
@@ -134,6 +140,7 @@ public final class FireAbilities {
         Vec3 target = Fx.ground(l, Fx.aim(p, 32));
         Fx.sound(l, p.position(), SoundEvents.BLAZE_AMBIENT, 1.5f, 0.5f);
         Fx.sound(l, target, SoundEvents.LAVA_POP, 1.5f, 0.6f);
+        Fx.cracks(l, target.add(0, 0.1, 0), 10, 40, 1);
         // предупреждающий круг
         int[] w = {0};
         Tasks.add(() -> {
@@ -197,6 +204,8 @@ public final class FireAbilities {
                 Fx.ring(l, RED, target.add(0, 0.2, 0), 9 * (1 - (a % 20) / 20.0), 24);
             }
             if (a >= 8 && a <= 68 && a % 3 == 0) spawnMeteor(l, p, target);
+            if (a == 40) Fx.cracks(l, target.add(0, 0.1, 0), 9, 50, 1);
+            if (a == 70) Fx.patch(l, p, target, 7, 80, 3f, 1);
             return ++t[0] > 85;
         });
     }
@@ -255,11 +264,44 @@ public final class FireAbilities {
             Fx.part(lv, ParticleTypes.FLAME, center.subtract(dir.scale(0.8)), 8, 0.3, 0.3, 0.3, 0.02);
             Fx.part(lv, ParticleTypes.LAVA, center.subtract(dir.scale(0.6)), 1, 0.3, 0.3, 0.3, 0);
             Fx.part(lv, ParticleTypes.SMOKE, center.subtract(dir.scale(1.2)), 4, 0.3, 0.3, 0.3, 0.02);
+            if (age % 3 == 0) Fx.patch(lv, pl, pl.position(), 1.6, 40, 2f, 1);
         }, () -> {
             Vec3 c = p.position().add(0, 1, 0);
             Fx.part(l, ParticleTypes.FLAME, c, 90, 0.3, 0.3, 0.3, 0.4);
             Fx.ring(l, SUN, c, 2.5, 40);
             Fx.sound(l, c, SoundEvents.FIRECHARGE_USE, 1.2f, 0.8f);
+        });
+    }
+
+    // ----------------------- огненная птица Феникс -----------------------
+    private static void phoenixBird(ServerLevel l, ServerPlayer p, Vec3 c, Vec3 look) {
+        Vec3 dir = new Vec3(look.x, 0, look.z);
+        dir = dir.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : dir.normalize();
+        Vec3 fd = dir;
+        Vec3 right = new Vec3(-dir.z, 0, dir.x);
+        int[] t = {0};
+        Tasks.add(() -> {
+            int a = t[0];
+            Vec3 pos = c.add(fd.scale(1.5 + a * 0.6)).add(0, 1.4 + a * 0.07, 0);
+            double flap = Math.sin(a * 0.55);
+            for (int i = 0; i < 12; i++) {
+                double f = i / 11.0;
+                for (int side = -1; side <= 1; side += 2) {
+                    Vec3 pt = pos.add(right.scale(side * (0.3 + f * 3.4)))
+                            .add(0, flap * f * 1.6 - f * f * 0.5, 0)
+                            .subtract(fd.scale(f * 1.1 - 0.3));
+                    Fx.dot(l, i % 2 == 0 ? ParticleTypes.FLAME : SUN, pt);
+                    if (i == 11) Fx.dot(l, ParticleTypes.SOUL_FIRE_FLAME, pt);
+                }
+            }
+            for (int i = -3; i <= 3; i++) Fx.dot(l, ParticleTypes.FLAME, pos.add(fd.scale(i * 0.28)));
+            Fx.dot(l, GOLD, pos.add(fd.scale(1.15)).add(0, 0.15, 0));
+            for (int k = 1; k <= 6; k++) {
+                Vec3 tp = pos.subtract(fd.scale(0.9 + k * 0.45)).add(right.scale(Math.sin(k * 1.3 + a * 0.4) * 0.35)).add(0, -0.1 * k, 0);
+                Fx.dot(l, k % 2 == 0 ? ParticleTypes.FLAME : EMBER, tp);
+            }
+            Fx.part(l, ParticleTypes.FLAME, pos.subtract(fd.scale(1.6)), 3, 0.25, 0.25, 0.25, 0.02);
+            return ++t[0] >= 26;
         });
     }
 

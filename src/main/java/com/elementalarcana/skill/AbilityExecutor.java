@@ -3,6 +3,7 @@ package com.elementalarcana.skill;
 import com.elementalarcana.data.MagicData;
 import com.elementalarcana.effect.FireAbilities;
 import com.elementalarcana.effect.IceAbilities;
+import com.elementalarcana.effect.StormAbilities;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -28,9 +29,10 @@ public final class AbilityExecutor {
             return;
         }
         cd[slot] = now + Skills.COOLDOWN[slot];
-        p.displayClientMessage(Component.literal((el == 1 ? "§6" : "§b") + "✦ " + Skills.name(el, slot)), true);
+        p.displayClientMessage(Component.literal((el == 1 ? "§6" : el == 2 ? "§b" : "§e") + "✦ " + Skills.name(el, slot)), true);
         if (el == 1) FireAbilities.cast(p, slot);
-        else IceAbilities.cast(p, slot);
+        else if (el == 2) IceAbilities.cast(p, slot);
+        else StormAbilities.cast(p, slot);
         MagicData.sync(p, 0);
     }
 }

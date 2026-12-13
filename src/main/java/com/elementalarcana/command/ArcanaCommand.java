@@ -29,6 +29,7 @@ public final class ArcanaCommand {
                 .then(Commands.literal("element")
                         .then(Commands.literal("fire").executes(c -> setElement(c.getSource(), 1)))
                         .then(Commands.literal("ice").executes(c -> setElement(c.getSource(), 2)))
+                        .then(Commands.literal("storm").executes(c -> setElement(c.getSource(), 3)))
                         .then(Commands.literal("none").executes(c -> setElement(c.getSource(), 0))))
                 .then(Commands.literal("unlockall").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();

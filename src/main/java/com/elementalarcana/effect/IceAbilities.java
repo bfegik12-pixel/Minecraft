@@ -101,6 +101,7 @@ public final class IceAbilities {
             Fx.knock(e, c, 0.4, 0.2);
         }
         Fx.screen(l, c, 20, 0.3f, 6, 0, 0);
+        Fx.patch(l, p, Fx.ground(l, c), 3, 60, 1.5f, 2);
     }
 
     // ======================= X: Морозная вспышка =======================
@@ -163,6 +164,7 @@ public final class IceAbilities {
         Vec3 fd = dir;
         Fx.sound(l, start, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.6f, 0.6f);
         Fx.sound(l, start, SoundEvents.PLAYER_HURT_FREEZE, 1.2f, 1.0f);
+        Fx.cracks(l, start.add(0, 0.1, 0), 12, 40, 2);
         int[] t = {0};
         Tasks.add(() -> {
             double d = 2.0 + t[0] * 1.3;
@@ -299,6 +301,7 @@ public final class IceAbilities {
             Fx.part(lv, ParticleTypes.SNOWFLAKE, center.subtract(dir.scale(1.0)), 6, 0.3, 0.3, 0.3, 0.03);
             Fx.part(lv, ParticleTypes.CLOUD, center.subtract(dir.scale(1.2)), 2, 0.25, 0.25, 0.25, 0.01);
             frostWalk(lv, pl);
+            if (age % 3 == 0) Fx.patch(lv, pl, pl.position(), 1.6, 40, 2f, 2);
         }, () -> {
             Vec3 c = p.position().add(0, 1, 0);
             Fx.part(l, ParticleTypes.SNOWFLAKE, c, 100, 0.3, 0.3, 0.3, 0.4);

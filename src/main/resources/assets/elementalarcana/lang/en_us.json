@@ -9,5 +9,6 @@
   "key.elementalarcana.skill_v": "Skill 4 (V)",
   "key.elementalarcana.skill_f": "Movement skill (F)",
   "key.elementalarcana.skill_b": "Ultimate (B)",
-  "key.elementalarcana.open_tree": "Open skill tree (N)"
+  "key.elementalarcana.open_tree": "Open skill tree (N)",
+  "item.elementalarcana.storm_tome": "Tome of Lightning"
 }
